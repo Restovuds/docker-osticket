@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Starts php-fpm, nginx and the osTicket cron loop. If any of them exits, the container exits too,
+# so the restart policy brings everything back together.
+set -euo pipefail
+
+WEBROOT=/var/www/osticket
+CONFIG="$WEBROOT/include/ost-config.php"
+CRON_INTERVAL="${CRON_INTERVAL:-5}"
+
+is_true() {
+    case "${1,,}" in
+        1 | on | true | yes) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+if [ -n "${TIMEZONE:-}" ]; then
+    echo "date.timezone = ${TIMEZONE}" > "$PHP_INI_DIR/conf.d/zz-timezone.ini"
+fi
+
+# Outgoing mail through PHP's mail() goes to msmtp when SMTP_HOST is set.
+if [ -n "${SMTP_HOST:-}" ]; then
+    port="${SMTP_PORT:-587}"
+    {
+        echo "defaults"
+        echo "logfile /var/log/osticket/msmtp.log"
+        echo "account default"
+        echo "host ${SMTP_HOST}"
+        echo "port ${port}"
+        echo "from ${SMTP_FROM:-}"
+        if is_true "${SMTP_TLS:-1}"; then
+            echo "tls on"
+            echo "tls_trust_file /etc/ssl/certs/ca-certificates.crt"
+            # Port 465 speaks TLS from the first byte; the others upgrade with STARTTLS.
+            if [ "$port" = "465" ]; then
+                echo "tls_starttls off"
+            fi
+        fi
+        if [ -n "${SMTP_USER:-}" ]; then
+            echo "auth on"
+            echo "user ${SMTP_USER}"
+            echo "password ${SMTP_PASS:-}"
+        fi
+    } > /etc/msmtprc
+    chown root:www-data /etc/msmtprc
+    chmod 640 /etc/msmtprc
+    echo 'sendmail_path = "/usr/bin/msmtp -t"' > "$PHP_INI_DIR/conf.d/zz-msmtp.ini"
+fi
+
+installed=true
+if [ -d "$CONFIG" ]; then
+    echo "$CONFIG is a directory: mount the configuration file itself, not a folder." >&2
+    exit 1
+elif [ ! -s "$CONFIG" ]; then
+    # A new installation: bring back the web installer and a writable configuration file.
+    installed=false
+    echo "No osTicket configuration found: starting the installer at /setup/."
+    cp -a /usr/src/osticket-setup "$WEBROOT/setup"
+    cp "$WEBROOT/include/ost-sampleconfig.php" "$CONFIG"
+    chown www-data:www-data "$CONFIG"
+    chmod 660 "$CONFIG"
+fi
+
+php-fpm --nodaemonize &
+nginx -g 'daemon off;' &
+
+if [ "$installed" = true ] && [ "$CRON_INTERVAL" -gt 0 ]; then
+    (
+        while sleep "$((CRON_INTERVAL * 60))"; do
+            runuser -u www-data -- /usr/local/bin/php -q "$WEBROOT/api/cron.php" || echo "osTicket cron failed" >&2
+        done
+    ) &
+fi
+
+status=0
+wait -n || status=$?
+echo "A process exited with status ${status}; stopping the container." >&2
+exit "$status"

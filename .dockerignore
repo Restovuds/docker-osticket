@@ -1,0 +1,4 @@
+# Only the Dockerfile and rootfs/ go into the build context.
+*
+!Dockerfile
+!rootfs/
