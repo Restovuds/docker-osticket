@@ -29,6 +29,7 @@ ARG APCU_VERSION=5.1.24
 LABEL org.opencontainers.image.title="osTicket" \
       org.opencontainers.image.description="osTicket on PHP-FPM and nginx" \
       org.opencontainers.image.version="${OSTICKET_VERSION}" \
+      org.opencontainers.image.source="https://github.com/Restovuds/docker-osticket" \
       org.opencontainers.image.licenses="GPL-2.0-only"
 
 # PHP extensions osTicket asks for (mysqli is required; gd, intl, zip, apcu and opcache are

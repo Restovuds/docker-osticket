@@ -31,7 +31,7 @@ The image has three start modes, picked in this order:
 ```yaml
 services:
   osticket:
-    image: <namespace>/osticket:1.18.4-php8.4.27
+    image: restovuds/osticket:1.18.4-php8.4.27
     ports: ["8080:80"]
     environment:
       DB_HOST: db
@@ -70,7 +70,7 @@ Without `DB_HOST`, mount an existing `include/ost-config.php` read-only:
 docker run -d --name osticket -p 8080:80 \
   -v /srv/osticket/ost-config.php:/var/www/osticket/include/ost-config.php:ro \
   -e TIMEZONE=Europe/London \
-  <namespace>/osticket:1.18.4-php8.4.27
+  restovuds/osticket:1.18.4-php8.4.27
 ```
 
 The database host in `ost-config.php` must be reachable from the container (for Docker Compose,
@@ -101,7 +101,7 @@ Start the container with neither `DB_HOST` nor a configuration file. The entrypo
 web installer:
 
 ```bash
-docker run -d --name osticket -p 8080:80 <namespace>/osticket:1.18.4-php8.4.27
+docker run -d --name osticket -p 8080:80 restovuds/osticket:1.18.4-php8.4.27
 ```
 
 Open `http://localhost:8080/setup/`, complete the installer, then copy the configuration out and
@@ -182,7 +182,7 @@ docker buildx build --platform linux/amd64,linux/arm64 \
   --build-arg PHP_VERSION=8.4.27 \
   --build-arg OSTICKET_VERSION=1.18.4 \
   --build-arg OSTICKET_SHA256=a4187df5f52dd41625e6b61b322245853542e12b5969a45f0a6d81f7ab8151a7 \
-  -t <namespace>/osticket:1.18.4-php8.4.27 .
+  -t restovuds/osticket:1.18.4-php8.4.27 .
 ```
 
 The SHA-256 of each osTicket release is listed as the asset digest on its GitHub release page.
