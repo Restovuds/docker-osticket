@@ -51,6 +51,16 @@ installed=true
 if [ -d "$CONFIG" ]; then
     echo "$CONFIG is a directory: mount the configuration file itself, not a folder." >&2
     exit 1
+elif [ -n "${DB_HOST:-}" ]; then
+    # The configuration comes from the environment; an empty database is installed first. The installer
+    # needs the setup folder inside the webroot, and nothing serves it yet, so it is removed right after.
+    cp -a /usr/src/osticket-setup "$WEBROOT/setup"
+    status=0
+    php /usr/local/lib/osticket/configure.php || status=$?
+    rm -rf "$WEBROOT/setup"
+    if [ "$status" -ne 0 ]; then
+        exit "$status"
+    fi
 elif [ ! -s "$CONFIG" ]; then
     # A new installation: bring back the web installer and a writable configuration file.
     installed=false

@@ -8,8 +8,15 @@ on the official `php:<version>-fpm` image, served by nginx in the same container
 - Extensions: mysqli, gd, intl, zip, apcu, opcache (plus everything the base image ships)
 - One container: nginx, php-fpm and the osTicket cron loop, under `tini`
 
-Nothing in the image belongs to one installation. Your configuration file and any local additions
-are mounted at run time.
+Nothing in the image belongs to one installation. The configuration comes from environment
+variables (or a mounted `ost-config.php`), and local additions are mounted at run time.
+
+The image has three start modes, picked in this order:
+
+1. **`DB_HOST` is set** — `include/ost-config.php` is written from the environment on every start.
+   An empty database is installed automatically from the `INSTALL_*` / `ADMIN_*` variables.
+2. **A configuration file is mounted** — it is used as is.
+3. **Neither** — the web installer is served at `/setup/`.
 
 ## Tags
 
@@ -19,10 +26,45 @@ are mounted at run time.
 | `1.18.4`              | that osTicket release on the latest PHP fix |
 | `latest`              | newest osTicket on the newest PHP fix       |
 
-## Run an existing installation
+## Configure from the environment
 
-osTicket keeps its state in the database and in `include/ost-config.php`. Mount that file
-read-only:
+```yaml
+services:
+  osticket:
+    image: <namespace>/osticket:1.18.4-php8.4.27
+    ports: ["8080:80"]
+    environment:
+      DB_HOST: db
+      DB_NAME: osticket
+      DB_USER: osticket
+      DB_PASS: secret
+      INSTALL_SECRET: a-long-random-string # keep it stable
+      # Used only when the database is empty:
+      INSTALL_URL: https://help.example.com/
+      INSTALL_NAME: Example Helpdesk
+      INSTALL_EMAIL: help@example.com
+      ADMIN_FIRSTNAME: Jane
+      ADMIN_LASTNAME: Doe
+      ADMIN_EMAIL: jane@example.com
+      ADMIN_USER: jdoe
+      ADMIN_PASS: a-strong-password
+```
+
+The container waits for the database (up to `DB_WAIT_TIMEOUT` seconds). If the osTicket tables
+are missing, it installs osTicket and creates the administrator, then writes the configuration and
+starts. If the tables exist, the `INSTALL_*` and `ADMIN_*` values are ignored, except that
+`ADMIN_EMAIL` becomes the address osTicket sends database errors to.
+
+`INSTALL_SECRET` becomes osTicket's `SECRET_SALT`. It signs sessions and encrypts stored
+secrets such as mail account passwords, so it must never change for an installation. When you move
+an existing installation to this image, set it to the `SECRET_SALT` from its old `ost-config.php`.
+
+The installer refuses the usernames `admin`, `admins`, `username` and `osticket`, an
+`ADMIN_EMAIL` equal to `INSTALL_EMAIL`, and a password that fails osTicket's password policy.
+
+## Run with a configuration file
+
+Without `DB_HOST`, mount an existing `include/ost-config.php` read-only:
 
 ```bash
 docker run -d --name osticket -p 8080:80 \
@@ -38,9 +80,10 @@ put both on one network and use the service name).
 helpdesk is offline until a staff administrator signs in at `/scp/` and runs the upgrader. The
 database changes cannot be undone by going back to the old image — restore the backup instead.
 
-## New installation
+## New installation with the web installer
 
-Start the container without a configuration file. The entrypoint brings back the web installer:
+Start the container with neither `DB_HOST` nor a configuration file. The entrypoint brings back the
+web installer:
 
 ```bash
 docker run -d --name osticket -p 8080:80 <namespace>/osticket:1.18.4-php8.4.27
@@ -72,9 +115,26 @@ replaces the file by renaming leaves the container reading the old copy until it
 
 ## Environment
 
-| Variable        | Default | Purpose                                                       |
-| --------------- | ------- | ------------------------------------------------------------- |
-| `TIMEZONE`      | `UTC`   | PHP `date.timezone`                                           |
+| Variable          | Default            | Purpose                                                       |
+| ----------------- | ------------------ | ------------------------------------------------------------- |
+| `DB_HOST`         | —                  | database host; when set, the configuration comes from the environment |
+| `DB_PORT`         | `3306`             |                                                               |
+| `DB_NAME`         | —                  | required with `DB_HOST`                                       |
+| `DB_USER`         | —                  | required with `DB_HOST`                                       |
+| `DB_PASS`         | —                  | required with `DB_HOST`                                       |
+| `DB_PREFIX`       | `ost_`             | table prefix, must end with `_`                               |
+| `DB_WAIT_TIMEOUT` | `120`              | seconds to wait for the database at start                     |
+| `INSTALL_SECRET`  | —                  | required with `DB_HOST`; osTicket's `SECRET_SALT`, never change it |
+| `TRUSTED_PROXIES` | —                  | osTicket `TRUSTED_PROXIES`, e.g. `*` behind a reverse proxy   |
+| `INSTALL_URL`     | `http://localhost/`| helpdesk URL, first install only                              |
+| `INSTALL_NAME`    | `osTicket`         | helpdesk name, first install only                             |
+| `INSTALL_EMAIL`   | —                  | helpdesk email, required for the first install                |
+| `ADMIN_FIRSTNAME` | `Admin`            | first install only                                            |
+| `ADMIN_LASTNAME`  | `User`             | first install only                                            |
+| `ADMIN_EMAIL`     | —                  | administrator email, required for the first install           |
+| `ADMIN_USER`      | —                  | administrator username, required for the first install        |
+| `ADMIN_PASS`      | —                  | administrator password, required for the first install        |
+| `TIMEZONE`        | `UTC`              | PHP `date.timezone`, and the helpdesk time zone on first install |
 | `CRON_INTERVAL` | `5`     | minutes between `api/cron.php` runs (mail fetching); `0` = off |
 | `SMTP_HOST`     | —       | when set, PHP `mail()` sends through msmtp to this server     |
 | `SMTP_PORT`     | `587`   | `465` means TLS from the start, other ports use STARTTLS      |
