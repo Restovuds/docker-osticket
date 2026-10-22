@@ -16,9 +16,16 @@ function env(string $name, string $default = ''): string
     return $value === false || $value === '' ? $default : $value;
 }
 
-function fail(string $message): void
+// Progress goes to stderr: output on stdout counts as sent headers and makes the installer's
+// session setup warn.
+function say(string $message): void
 {
     fwrite(STDERR, $message . PHP_EOL);
+}
+
+function fail(string $message): void
+{
+    say($message);
     exit(1);
 }
 
@@ -46,7 +53,7 @@ while (!($db = @new mysqli($connectHost, env('DB_USER'), env('DB_PASS'), '', (in
     if (time() >= $deadline) {
         fail('Cannot connect to the database at ' . $host . ': ' . ($db ? $db->connect_error : 'unknown error'));
     }
-    echo 'Waiting for the database at ' . $host . '...' . PHP_EOL;
+    say('Waiting for the database at ' . $host . '...');
     sleep(2);
 }
 
@@ -60,7 +67,7 @@ if (!$installed) {
         fail('Database ' . env('DB_NAME') . ' has no osTicket tables (prefix ' . $prefix . '). '
             . 'Set ' . implode(', ', $missing) . ' to install automatically.');
     }
-    echo 'Installing osTicket into database ' . env('DB_NAME') . '...' . PHP_EOL;
+    say('Installing osTicket into database ' . env('DB_NAME') . '...');
 
     // setup.inc.php builds the helpdesk URL from the request, so present INSTALL_URL as one.
     $url = parse_url(env('INSTALL_URL', 'http://localhost/'));
@@ -105,7 +112,7 @@ if (!$installed) {
         }
         fail('osTicket installation failed. ' . implode('; ', $errors));
     }
-    echo 'osTicket installed; the administrator is ' . env('ADMIN_USER') . '.' . PHP_EOL;
+    say('osTicket installed; the administrator is ' . env('ADMIN_USER') . '.');
 }
 
 $quote = fn ($value) => addcslashes($value, "\\'");
