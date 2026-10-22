@@ -76,9 +76,24 @@ docker run -d --name osticket -p 8080:80 \
 The database host in `ost-config.php` must be reachable from the container (for Docker Compose,
 put both on one network and use the service name).
 
-**Upgrading from an older osTicket:** back up the database first. On the first start the
-helpdesk is offline until a staff administrator signs in at `/scp/` and runs the upgrader. The
-database changes cannot be undone by going back to the old image — restore the backup instead.
+## Upgrading from an older osTicket
+
+A newer image on an older database starts with the helpdesk offline ("Offline" on the public
+pages) until the database schema is upgraded. The schema changes cannot be undone by going back
+to the old image, so **back up the database first** — the only way back is to restore it.
+
+Upgrade from the command line, no sign-in needed:
+
+```bash
+# list the patches that will run
+docker exec osticket runuser -u www-data -- php manage.php upgrade --summary
+
+# apply them
+docker exec osticket runuser -u www-data -- php manage.php upgrade
+```
+
+It prints each patch and ends with `Yay! All finished!`. Alternatively, a staff administrator can
+sign in at `/scp/` and run the upgrader in the browser.
 
 ## New installation with the web installer
 
