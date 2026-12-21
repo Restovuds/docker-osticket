@@ -1,0 +1,49 @@
+Let agents and clients log in again after their session has ended.
+
+Without this, only clearing the site's cookies in the browser helped:
+
+- login() kept the activity token of the ended session, with its old time and IP address, so the
+  new session was refused at once ("Session timed out due to inactivity"; the same after an IP
+  change when sessions are bound to the IP address).
+- An expired session row whose cookie the browser still sends was emptied on every request, so the
+  CSRF token never matched ("Valid CSRF Token Required").
+
+--- a/include/class.auth.php
++++ b/include/class.auth.php
+@@ -660,7 +660,10 @@
+         $authsession['2fa'] =  $auth2fa;
+         // Set TIME_BOMB to regenerate the session 10 seconds after login
+         $_SESSION['TIME_BOMB'] = time() + 10;
+-        // Set session token
++        // Set session token. Drop the previous one first: it keeps the time and
++        // the IP address of the session that has ended, and would end this one
++        // at once.
++        unset($_SESSION[':token']['staff']);
+         $staff->setSessionToken();
+         // Set Auth Key
+         $staff->setAuthKey($authkey);
+@@ -852,7 +855,8 @@
+ 
+         // Tag the user and associated ticket in the SESSION
+         $this->setAuthKey($user, $bk, $authkey);
+-        // Set Session Token
++        // Set Session Token. Drop the previous one first - see staff login.
++        unset($_SESSION[':token']['client']);
+         $user->setSessionToken();
+         //The backend used decides the format of the auth key.
+         // XXX: encrypt to hide the bk??
+--- a/include/class.ostsession.php
++++ b/include/class.ostsession.php
+@@ -419,6 +419,12 @@
+                 // session_expire is in the past. Pretend it is expired and
+                 // reset the data. This will assist with CSRF issues
+                 $record->session_data = '';
++                // Start over as a new, anonymous session. Left expired, it
++                // would be emptied on every request, with a new CSRF token
++                // each time, and nobody could log in until the browser
++                // drops the cookie.
++                $record->user_id = 0;
++                $record->setTTL(SESSION_TTL);
+             }
+         }
+         catch (DoesNotExist $e) {

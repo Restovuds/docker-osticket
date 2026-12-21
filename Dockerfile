@@ -2,7 +2,7 @@
 # Generic: nothing in this image is specific to one installation. The configuration file and any
 # local additions are mounted at run time (see README.md).
 
-ARG PHP_VERSION=8.4.27
+ARG PHP_VERSION=8.4.28
 ARG DEBIAN_RELEASE=bookworm
 
 FROM debian:${DEBIAN_RELEASE}-slim AS source
@@ -12,7 +12,7 @@ ARG OSTICKET_SHA256=a4187df5f52dd41625e6b61b322245853542e12b5969a45f0a6d81f7ab81
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl unzip; \
+    apt-get install -y --no-install-recommends ca-certificates curl patch unzip; \
     curl -fsSL -o /tmp/osticket.zip \
         "https://github.com/osTicket/osTicket/releases/download/v${OSTICKET_VERSION}/osTicket-v${OSTICKET_VERSION}.zip"; \
     echo "${OSTICKET_SHA256}  /tmp/osticket.zip" | sha256sum -c -; \
@@ -20,6 +20,11 @@ RUN set -eux; \
     mv /tmp/osticket/upload /osticket; \
     # The installer is only needed for a new installation; the entrypoint puts it back then.
     mv /osticket/setup /osticket-setup
+
+# Fixes for bugs in the osTicket release itself. A patch that no longer applies stops the build.
+COPY patches/ /patches/
+RUN set -eux; \
+    for file in /patches/*.patch; do patch -d /osticket -p1 --fuzz=0 < "$file"; done
 
 FROM php:${PHP_VERSION}-fpm-${DEBIAN_RELEASE}
 
