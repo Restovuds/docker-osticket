@@ -200,5 +200,6 @@ The SHA-256 of each osTicket release is listed as the asset digest on its GitHub
 
 ## License
 
-osTicket is licensed under the GNU GPL v2. This image redistributes the unmodified official
-release; its source is at <https://github.com/osTicket/osTicket>.
+osTicket is licensed under the GNU GPL v2. This image redistributes the official release with the
+changes in `patches/` applied (see [Patches](#patches)); the osTicket source is at
+<https://github.com/osTicket/osTicket>.
