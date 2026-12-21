@@ -2,7 +2,7 @@
 # Generic: nothing in this image is specific to one installation. The configuration file and any
 # local additions are mounted at run time (see README.md).
 
-ARG PHP_VERSION=8.4.28
+ARG PHP_VERSION=8.4.29
 ARG DEBIAN_RELEASE=bookworm
 
 FROM debian:${DEBIAN_RELEASE}-slim AS source

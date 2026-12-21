@@ -4,7 +4,7 @@ A small, generic Docker image for [osTicket](https://osticket.com/): the officia
 on the official `php:<version>-fpm` image, served by nginx in the same container.
 
 - osTicket **1.18.4** (release zip, SHA-256 checked at build time)
-- PHP **8.4.28** (includes the fixes for CVE-2026-109618 and CVE-2026-109619)
+- PHP **8.4.29** (includes the fixes for CVE-2026-109618 and CVE-2026-109619)
 - Extensions: mysqli, gd, intl, zip, apcu, opcache (plus everything the base image ships)
 - One container: nginx, php-fpm and the osTicket cron loop, under `tini`
 
@@ -22,7 +22,7 @@ The image has three start modes, picked in this order:
 
 | Tag                   | Meaning                                     |
 | --------------------- | ------------------------------------------- |
-| `1.18.4-php8.4.28`    | exact osTicket and PHP versions — pin this  |
+| `1.18.4-php8.4.29`    | exact osTicket and PHP versions — pin this  |
 | `1.18.4`              | that osTicket release on the latest PHP fix |
 | `latest`              | newest osTicket on the newest PHP fix       |
 
@@ -31,7 +31,7 @@ The image has three start modes, picked in this order:
 ```yaml
 services:
   osticket:
-    image: restovuds/osticket:1.18.4-php8.4.28
+    image: restovuds/osticket:1.18.4-php8.4.29
     ports: ["8080:80"]
     environment:
       DB_HOST: db
@@ -70,7 +70,7 @@ Without `DB_HOST`, mount an existing `include/ost-config.php` read-only:
 docker run -d --name osticket -p 8080:80 \
   -v /srv/osticket/ost-config.php:/var/www/osticket/include/ost-config.php:ro \
   -e TIMEZONE=Europe/London \
-  restovuds/osticket:1.18.4-php8.4.28
+  restovuds/osticket:1.18.4-php8.4.29
 ```
 
 The database host in `ost-config.php` must be reachable from the container (for Docker Compose,
@@ -101,7 +101,7 @@ Start the container with neither `DB_HOST` nor a configuration file. The entrypo
 web installer:
 
 ```bash
-docker run -d --name osticket -p 8080:80 restovuds/osticket:1.18.4-php8.4.28
+docker run -d --name osticket -p 8080:80 restovuds/osticket:1.18.4-php8.4.29
 ```
 
 Open `http://localhost:8080/setup/`, complete the installer, then copy the configuration out and
@@ -190,10 +190,10 @@ patched one.
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  --build-arg PHP_VERSION=8.4.28 \
+  --build-arg PHP_VERSION=8.4.29 \
   --build-arg OSTICKET_VERSION=1.18.4 \
   --build-arg OSTICKET_SHA256=a4187df5f52dd41625e6b61b322245853542e12b5969a45f0a6d81f7ab8151a7 \
-  -t restovuds/osticket:1.18.4-php8.4.28 .
+  -t restovuds/osticket:1.18.4-php8.4.29 .
 ```
 
 The SHA-256 of each osTicket release is listed as the asset digest on its GitHub release page.
